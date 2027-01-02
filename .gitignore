@@ -1,4 +1,13 @@
 .env
 venv/
+.venv/
 __pycache__/
 node_modules/
+.vscode/
+
+# generated at runtime
+chat_history/
+long_term_memory.db
+chromadbStorage/
+knowledge_base/vector_store.json
+*.tmp

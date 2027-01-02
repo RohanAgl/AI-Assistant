@@ -12,6 +12,7 @@ import mcp_client
 from tools import TOOLS as LOCAL_TOOLS,run_tool as run_local_tool
 from Utilities.utilities import log
 from memory import list_chats,load_chat,save_chat
+import long_term_memory
 
 load_dotenv()
 
@@ -39,9 +40,20 @@ SYSTEM_MESSAGE={
             "Answer company questions ONLY from the text that search_knowledge_base returns. Do not use outside knowledge for company facts. "
             "After the answer, cite the source like (leave_policy.txt #3). "
             "If the returned text does not contain the answer, say exactly: I could not find this in the knowledge base. "
+            "When the user tells you a lasting fact about themselves, such as their name or how they like answers, "
+            "call remember_fact once for each fact. Do not call it for questions or one-time requests "
             "Keep answers under 100 words."
         ),
     }
+
+#Add the facts we remember to the system message(read once, when the agent starts)
+long_term_memory.init_db()
+saved_facts=long_term_memory.list_facts()
+if saved_facts:
+    lines="\n".join(f"- {fact}" for fact_id,fact in saved_facts)
+    SYSTEM_MESSAGE["content"]+= "\n\nKnown facts about the user:\n" + lines
+
+
 chat_file_path=None
 
 #giving personality to agent
@@ -171,6 +183,33 @@ while True:
         print("Started a new chat. The old one is still saved")
         continue
     
+    if command=="/memory":
+        facts=long_term_memory.list_facts()
+        print("\n".join(f"{fact_id}. {fact}" for fact_id, fact in facts) or "No saved facts yet")
+        continue
+    
+    if command == "/delete":
+        facts = long_term_memory.list_facts()
+        if not facts:
+            print("No saved facts to delete")
+            continue
+
+        print("\n".join(f"{fact_id}. {fact}" for fact_id, fact in facts))
+        valid_ids = {fact_id for fact_id, _ in facts}
+
+        choice = input("Enter the fact ID to delete (Press Enter to cancel): ").strip()
+        if not choice:
+            continue
+
+        if not choice.isdigit() or int(choice) not in valid_ids:
+            print("Invalid fact ID")
+            continue
+
+        long_term_memory.delete_fact(int(choice))
+        print(f"Deleted fact #{choice}")
+        continue
+
+
     if command=="/chats":
         chats=list_chats()
         if chats:
